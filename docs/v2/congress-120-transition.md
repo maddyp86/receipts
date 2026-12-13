@@ -3,6 +3,48 @@
 Written 2026-11-04, the day after the midterms. Status: **proposal, nothing changed yet.**
 Decisions marked **DECIDE** are Matt's; **DECIDED** ones are settled.
 
+## Status check, 2026-12-13 (three weeks out)
+
+Checked against the live database, the bucket and the scraper fork
+`maddyp86/congress`, after the 10 Dec sponsorships failure (execution 15473, ingest
+run 402). In order of risk:
+
+1. **BLOCKER: the scraper is pinned to the 119th.** `congress-bills.yml` defaults
+   `CONGRESSES` to `'119'` and builds its upload path as `data/${CONGRESSES}/`, so it
+   handles one congress only: `'119,120'` would upload to `data/119,120/`.
+   `congress-votes.yml` defaults `SESSIONS` to `'119.2025,119.2026'`. Unless repo
+   secrets override these (not visible from here), no 120th file will ever land and
+   Phase 2 cannot start. This was Phase 0's open item. Fix:
+   `docs/v2/scraper-congress-120.patch` (bills loop per congress; the newest one listed
+   may have no BILLSTATUS yet and only warns). Votes need no code change: add
+   `120.2027` to `SESSIONS` (secret or default) on 3 Jan, not before, since one
+   `usc-run votes` call covers every session and a session with no votes may fail it.
+2. **BLOCKER: PR #113 is not live in n8n.** The run summaries in `core.ingest_runs`
+   (roll calls run 413, sponsorships run 414, 12 Dec) carry no `not_yet_published` or
+   `future_congress` keys, which #113 adds. Until the roll-calls and sponsorships
+   workflows are rebuilt and published: adding 120 to any member's `congresses` fails
+   both runs every day until files exist, and a continuing senator's 120th bills are
+   dropped silently as `other_congress`. Check `get_workflow_history` first
+   (unpublished drafts on sponsorships, noted 4 Nov).
+3. **The 10 Dec failure, fixed in the repo (needs the same publish).** S.Res. 986 and
+   987 (introduced 7 Dec) were first readable 4 calendar days later; the live grace was
+   3 days measured in fractional days from midnight UTC, so a 07:00 Pacific run on day 3
+   was already at 3.6. The Dec 11 and 12 runs loaded both, with S. 19, S. 5867, S. 5899,
+   S. 5923 and S.Res. 990; nothing is missing now. The grace is now 7 calendar days and
+   lives in `sb_build.js`, so `ingest_runs.status` agrees with the alert (runs 392, 397,
+   409 were marked `failed` though no alert went out). The per-bill list is now
+   `bills_not_yet_published`; the old Result wrote it over #113's congress-level
+   `not_yet_published`. Expect longer lags over the holiday recess and the first weeks
+   of the 120th.
+4. **Roster facts still owed:** Sherrod Brown is `in_scope=false, congresses {}`;
+   Sullivan's row is unchanged (race outcome not recorded here); no 120th roles in
+   `core.members.roles` or the two `FLOOR_LEADERS` tables; `COVERAGE_CONGRESSES` on
+   Render still to move to `118,119,120` on 3 Jan.
+5. **Observability:** `ingest_runs.started_at` is stamped at Open Run, just before the
+   write, so durations read 0.0 and cannot explain why the orchestrator took ~25 min
+   on 11 and 12 Dec against ~5 before. A failed child also leaves two rows per
+   execution (run row + `failure alert` row), so count failures by `execution_id`.
+
 ## Why now
 
 The 120th Congress convenes **3 January 2027**. Between now and then the 119th sits

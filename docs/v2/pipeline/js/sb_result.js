@@ -2,38 +2,23 @@
 // v2 PIPELINE: SPONSORSHIPS AND BILLS, the Result node. Replaces the generic
 // Result that build.py's tail() gives every other workflow.
 //
-// Published to n8n by hand on 17 Oct 2026 (ingest run 107) and brought into
-// the repo on 4 Nov 2026 verbatim, so a rebuild no longer drops it. See
-// docs/RECONCILIATION.md, 2026-11-04.
+// History: published to n8n by hand on 17 Oct 2026 (ingest run 107) with a
+// 3-day grace for bill files that 404 just after introduction, and brought into
+// the repo verbatim on 4 Nov 2026. On 13 Dec 2026 that grace moved into Build
+// Bills (js/sb_build.js, PENDING_DAYS, now 7 calendar days) so the run row in
+// core.ingest_runs and the alert agree: before, Close Run marked a run
+// 'failed' that this node then let through (runs 392, 397, 409), and a 4-day
+// lag on S.Res. 986/987 failed run 402 (execution 15473). This node now only
+// reports, like the generic Result, and keeps the per-bill list under
+// bills_not_yet_published so it no longer overwrites the congress-level
+// not_yet_published from List Bill Files.
 // ===================================================================
 // One summary back to the caller. A run with errors fails here, AFTER
 // writing what it could, so the failure email goes out.
-//
-// A bill a senator has only just introduced is on their congress.gov list
-// hours before the bulk store publishes its file (S.Res. 950 and 951, run 107:
-// 404 at 07:00, published that evening). That lag is not a failure: the bill
-// waits for the next run, listed under not_yet_published. Still missing
-// PENDING_DAYS after it was introduced, it is an error again and the alert
-// goes out.
-const PENDING_DAYS = 3;
 const r = $('Report').first().json;
 let runId = null;
 try { runId = $('Close Run').first().json.run_id; } catch (e) { runId = null; }
-let newPairs = [];
-try { newPairs = $('Find Work').first().json.new_pairs || []; } catch (e) { newPairs = []; }
-const introOf = (billId) => newPairs
-  .filter((p) => p.bill_id === billId && p.introduced_date)
-  .map((p) => String(p.introduced_date).slice(0, 10)).sort()[0] || null;
-const stale = [];
-const fresh = [];
-for (const u of r.summary.unreadable || []) {
-  const introduced = introOf(u.bill_id);
-  const ageDays = introduced ? (Date.now() - new Date(introduced + 'T00:00:00Z').getTime()) / 86400000 : null;
-  const pending = / 404\b/.test(String(u.error || '')) && ageDays !== null && ageDays <= PENDING_DAYS;
-  (pending ? fresh : stale).push(Object.assign({}, u, { introduced }));
-}
-const errs = (r.summary.errors || []).filter((e) => !/bill file\(s\) could not be read/.test(e));
-if (stale.length) errs.push(stale.length + ' bill file(s) could not be read; they are retried next run: ' + stale.map((u) => u.bill_id).join(', '));
-const out = Object.assign({}, r.summary, { unreadable: stale, not_yet_published: fresh, errors: errs, changes: r.changes, ingest_run_id: runId });
+const out = Object.assign({}, r.summary, { changes: r.changes, ingest_run_id: runId });
+const errs = r.summary.errors || [];
 if (errs.length && !r.dry_run) throw new Error('[' + $workflow.name + '] ' + errs.join('; ') + (runId ? ' (ingest run ' + runId + ')' : ''));
 return [{ json: out }];

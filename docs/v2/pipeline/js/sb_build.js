@@ -355,6 +355,31 @@ const previews = [
   preview('action_uids', AU, ['action_uid'], actionUids),
 ];
 
+// ---- a bill file that is late, not lost -------------------------------------
+// A bill an in_scope member has only just sponsored or cosponsored is on their
+// congress.gov list days before the bulk store publishes its file. Seen in
+// Dec 2026: S.Res. 986 and 987 (introduced 7 Dec) first readable on the
+// evening of 10 Dec Pacific, so 4 calendar days; S.Res. 990 3 days. A file that
+// 404s within PENDING_DAYS calendar days of the bill's introduced date (from
+// the member list) waits for the next run as bills_not_yet_published and is
+// not an error. Anything else unreadable is: a 404 on an older bill, a bill
+// found only through a vote or a changed file, or any error other than 404.
+// This is decided HERE, not in Result, so Close Run's ok/failed in
+// core.ingest_runs says the same thing as the failure email.
+const PENDING_DAYS = 7;
+const dayNo = (v) => Math.floor(Date.parse(String(v).slice(0, 10) + 'T00:00:00Z') / 86400000);
+const todayNo = dayNo(now);
+const introducedOf = (billId) => (newPairsByBill.get(billId) || [])
+  .map((p) => S(p.introduced_date).slice(0, 10)).filter(Boolean).sort()[0] || null;
+const stale = [];
+const pendingBills = [];
+for (const u of unreadable) {
+  const introduced = introducedOf(u.bill_id);
+  const ageDays = introduced ? todayNo - dayNo(introduced) : null;
+  const pending = /\b404\b/.test(S(u.error)) && ageDays !== null && ageDays >= 0 && ageDays <= PENDING_DAYS;
+  (pending ? pendingBills : stale).push(Object.assign({}, u, { introduced, age_days: ageDays }));
+}
+
 const parsed = $('Parse Member Bills').first().json;
 return emit(statements, previews, {
   workflow: 'sponsorships and bills',
@@ -376,7 +401,10 @@ return emit(statements, previews, {
   text_links_asked: textReqs.filter((t) => !t.skip).length,
   text_links_failed: textFailed,
   committee_membership: membership ? 'loaded' : 'UNAVAILABLE',
-  unreadable,
+  // Late files of just-introduced bills (see PENDING_DAYS): retried next run, not an error.
+  // Not the same as not_yet_published above, which lists whole congresses.
+  bills_not_yet_published: pendingBills,
+  unreadable: stale,
   pairs_waiting_for_their_bill_file: pairsWaiting,
-  errors: unreadable.length ? [unreadable.length + ' bill file(s) could not be read; they are retried next run'] : [],
+  errors: stale.length ? [stale.length + ' bill file(s) could not be read; they are retried next run: ' + stale.map((u) => u.bill_id).join(', ')] : [],
 });
