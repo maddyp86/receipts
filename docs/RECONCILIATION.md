@@ -2984,3 +2984,31 @@ contents were not compared. Check `get_workflow_history` before publishing.
 while every hand edit in n8n is carried back. This one was not, for 18 days.
 
 Source: #113.
+
+---
+
+## 2026-12-13 — the sponsorships 404 grace moves into Build Bills, and widens
+
+**What.** Execution 15473 (ingest run 402) failed on S.Res. 986 and 987: introduced
+7 Dec, bill files first in the bucket 4 calendar days later. The 17 Oct grace in the
+`Result` node allowed 3 days, measured in fractional days from midnight UTC of the
+introduced date, so at the 07:00 Pacific run of day 3 the age was 3.6. The orchestrator
+(execution 15471) failed with it. Self-healed: runs 409 and 414 loaded every late bill.
+
+A second fault, found in the same look: `Close Run` writes `failed` from Build's raw
+errors before `Result` applies the grace, so runs 392, 397 and 409 read `failed` in
+`core.ingest_runs` though no alert went out.
+
+**Done.** `js/sb_build.js` decides it: a 404 within `PENDING_DAYS = 7` whole calendar
+days of the bill's introduced date (from the member lists) goes to
+`bills_not_yet_published` and is not an error. Every other unreadable file is, and the
+error names the bills. `js/sb_result.js` is back to the generic report-and-throw. The
+per-bill list no longer overwrites #113's congress-level `not_yet_published`. Replayed
+against runs 392, 397, 402 and 409: none would have failed; an old bill's 404 and a
+vote-only bill's 404 still do.
+
+**Not done.** Not published: n8n was not reachable from this session, and #113 is
+still unpublished too (its summary keys are absent from runs 413 and 414). Both go in
+the same rebuild of the sponsorships workflow.
+
+Source: this branch; `docs/v2/congress-120-transition.md`, status of 2026-12-13.

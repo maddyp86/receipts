@@ -1,0 +1,64 @@
+diff --git a/.github/workflows/collect-bill-text.yml b/.github/workflows/collect-bill-text.yml
+index 66c8962..4014a80 100644
+--- a/.github/workflows/collect-bill-text.yml
++++ b/.github/workflows/collect-bill-text.yml
+@@ -2,8 +2,8 @@ name: Collect Congress Bill Text v2 (119)
+ 
+ on:
+   workflow_dispatch: {}
+-  schedule:
+-    - cron: "30 9 * * *"
++  # Nightly schedule removed 2026-12-13: Receipts does not read this output, and
++  # it re-scraped past congresses every night. Run it by hand if needed.
+ 
+ permissions:
+   contents: read
+diff --git a/.github/workflows/congress-bill-text.yml b/.github/workflows/congress-bill-text.yml
+index b87efcb..efa53b3 100644
+--- a/.github/workflows/congress-bill-text.yml
++++ b/.github/workflows/congress-bill-text.yml
+@@ -2,8 +2,8 @@ name: Collect Congress Bill Text (119)
+ 
+ on:
+   workflow_dispatch: {}
+-  schedule:
+-    - cron: "30 9 * * *" # nightly (09:30 UTC)
++  # Nightly schedule removed 2026-12-13: Receipts does not read this output, and
++  # it re-scraped past congresses every night. Run it by hand if needed.
+ 
+ concurrency:
+   group: collect-congress-billtext
+diff --git a/.github/workflows/congress-data.yml b/.github/workflows/congress-data.yml
+index 9cc8a7a..0bac299 100644
+--- a/.github/workflows/congress-data.yml
++++ b/.github/workflows/congress-data.yml
+@@ -2,9 +2,8 @@ name: Collect Congress Data (118–119)
+ 
+ on:
+   workflow_dispatch: {}
+-  schedule:
+-    - cron: "30 9 * * *" # nightly (09:30 UTC)
+-    - cron: "0 10 * * 0" # weekly full refresh (Sunday 10:00 UTC)
++  # Nightly schedule removed 2026-12-13: Receipts does not read this output, and
++  # it re-scraped past congresses every night. Run it by hand if needed.
+ 
+ concurrency:
+   group: collect-congress-data
+diff --git a/.github/workflows/votes.yml b/.github/workflows/votes.yml
+index 088ce0d..cbcb6c2 100644
+--- a/.github/workflows/votes.yml
++++ b/.github/workflows/votes.yml
+@@ -2,11 +2,8 @@
+ name: Collect Congress Votes (118–119)
+ 
+ on:
+-  schedule:
+-    # Nightly at 09:30 UTC = 02:30 PT
+-    - cron: "30 9 * * *"
+-    # Weekly full refresh, Sundays 03:00 PT
+-    - cron: "00 10 * * 0"
++  # Nightly schedule removed 2026-12-13: Receipts does not read this output, and
++  # it re-scraped past congresses every night. Run it by hand if needed.
+   workflow_dispatch:
+ 
+ concurrency:
