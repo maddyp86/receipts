@@ -10,15 +10,28 @@ Checked against the live database, the bucket and the scraper fork
 run 402). In order of risk:
 
 1. **BLOCKER: the scraper is pinned to the 119th.** `congress-bills.yml` defaults
-   `CONGRESSES` to `'119'` and builds its upload path as `data/${CONGRESSES}/`, so it
-   handles one congress only: `'119,120'` would upload to `data/119,120/`.
-   `congress-votes.yml` defaults `SESSIONS` to `'119.2025,119.2026'`. Unless repo
-   secrets override these (not visible from here), no 120th file will ever land and
-   Phase 2 cannot start. This was Phase 0's open item. Fix:
-   `docs/v2/scraper-congress-120.patch` (bills loop per congress; the newest one listed
-   may have no BILLSTATUS yet and only warns). Votes need no code change: add
-   `120.2027` to `SESSIONS` (secret or default) on 3 Jan, not before, since one
-   `usc-run votes` call covers every session and a session with no votes may fail it.
+   `CONGRESSES` to `'119'` and `congress-votes.yml` defaults `SESSIONS` to
+   `'119.2025,119.2026'`, so no 120th file would ever land. This was Phase 0's open item.
+   **Fix (Matt, 13 Dec: a switchover, not an overlap):** `docs/v2/scraper-congress-120.patch`.
+   Both workflows collect ONE congress, the one in session today, worked out from the
+   date at each run; on 3 Jan 2027 they move to the 120th (sessions `120.2027`) and stop
+   fetching and uploading the 119th, whose files stay in the bucket as they are. The
+   same happens on 3 Jan 2029 with no edit. In a congress's first 45 days, no BILLSTATUS
+   or no votes yet is a warning, not a failed job. A manual run can name a congress
+   (`congress` input) for a one-off sweep. Delete any `CONGRESSES` / `SESSIONS` repo
+   secrets: they are no longer read. Uploads were never destructive (`rsync` without
+   `-d`), and the bills manifest unions the bucket, so the 119th stays listed.
+   **Cost of the cutoff:** a 119th bill acted on after 3 Jan (a bill signed in the
+   president's 10-day window after sine die is the likely case) keeps the status it
+   had. If that matters, one manual run with `congress=119` around 17 Jan catches it.
+   **Also:** `docs/v2/close-119th-bills.sql` must run once on/after 3 Jan (Matt's yes),
+   because Build Bills only marks a bill `DIED_AT_<stage>` when it re-reads the file,
+   and frozen files are never re-read: 919 of 1,184 119th bills are `ACTIVE` today.
+   **Separately:** `docs/v2/scraper-unused-schedules.patch` turns off the nightly
+   schedules of four fork workflows whose output Receipts never reads
+   (`collect-bill-text`, `congress-bill-text`, `congress-data`, `votes`); two of them
+   re-scrape the 118th every night and `congress-data` uploads to a separate bucket
+   with `rsync -d`. Manual runs stay available. Apply only if nothing else uses them.
 2. **BLOCKER: PR #113 is not live in n8n.** The run summaries in `core.ingest_runs`
    (roll calls run 413, sponsorships run 414, 12 Dec) carry no `not_yet_published` or
    `future_congress` keys, which #113 adds. Until the roll-calls and sponsorships
@@ -270,7 +283,9 @@ the record), except the 120th floor leaders, which need the caucus elections.
 3. `COVERAGE_CONGRESSES=118,119,120` on Render.
 4. Confirm first 120 vote and bill files land; watch `ingest_runs.counts` for
    `not_yet_published` and `future_congress` going to zero.
-5. Expect the `DIED_AT_*` wave on 119th bills as files are re-read; no action.
+5. Run `docs/v2/close-119th-bills.sql` (Matt's yes): with the scraper on the current
+   congress only, 119th files are not re-read, so the `DIED_AT_*` outcome is written
+   once here instead of bill by bill.
 6. Write 120 roles if not done in Phase 1.5.
 
 ### Phase 3 — onboarding (Jan–Feb 2027), Phase 4 checklist per member (`docs/v2/plan.md:172-183`)
